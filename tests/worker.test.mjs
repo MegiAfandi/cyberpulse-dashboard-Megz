@@ -50,3 +50,14 @@ test('count changes can bypass stale edge cache without forwarding refresh metad
  const req=new Request('https://cyberpulse.workers.dev/api/source/nvd',{headers:{'X-CyberPulse-Refresh':'1'}});
  const result=await worker.fetch(req);assert.equal(await result.text(),'fresh');assert.equal(calls,1);assert.equal(options.headers['X-CyberPulse-Refresh'],undefined);
 });
+test('a synchronous edge-cache write failure preserves a successful provider response',async()=>{
+ const pending=[];
+ const worker=makeWorker({
+  fetcher:async()=>new Response('{"items":[]}'),
+  edgeCache:()=>({match:async()=>null,put(){throw new Error('Cache unavailable');}})
+ });
+ const response=await worker.fetch(request('/api/source/kev'),{},{waitUntil:promise=>pending.push(promise)});
+ assert.equal(response.status,200);
+ assert.equal(await response.text(),'{"items":[]}');
+ await Promise.all(pending);
+});

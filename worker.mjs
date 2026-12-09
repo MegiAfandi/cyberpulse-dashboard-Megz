@@ -57,7 +57,10 @@ export function makeWorker({fetcher=(...args)=>fetch(...args),edgeCache=()=>glob
    const ttl=url.pathname==='/api/source/kev'?21600:url.pathname==='/api/source/nvd'?600:60;
    const response=new Response(request.method==='HEAD'?null:upstream.body,{headers:{...SECURITY,'Content-Type':upstream.headers.get('Content-Type')||'application/json; charset=utf-8','Cache-Control':`public, max-age=${ttl}`,'X-CyberPulse-Cache':'MISS'}});
    // No JSON parsing here: stream large NVD/CISA bodies within the Free CPU budget.
-   if(cache&&request.method==='GET')ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));
+   if(cache&&request.method==='GET'){
+    const cachedResponse=response.clone();
+    ctx.waitUntil(Promise.resolve().then(()=>cache.put(key,cachedResponse)).catch(()=>{}));
+   }
    return response;
   }catch(e){return json({error:controller.signal.aborted?'Provider timeout. Click Retry NVD.':'Provider fetch failed. Retry the query.'},503);}
   finally{clearTimeout(timer);}
